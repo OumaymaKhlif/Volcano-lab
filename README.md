@@ -37,17 +37,11 @@ Le scheduler par défaut de Kubernetes place les pods **un par un**. Pour un job
 
 ## 🏗️ Architecture
 
-```text
-PC Windows
- └── VirtualBox
-      ├── k3s-master   192.168.56.10   (2 Go RAM, 2 CPU)   control-plane
-      ├── k3s-worker1  192.168.56.11   (2,5 Go RAM, 2 CPU) worker
-      └── k3s-worker2  192.168.56.12   (2,5 Go RAM, 2 CPU) worker
-           └── K3s v1.30.5
-                └── Volcano 1.10.0 (scheduler, controllers, admission)
-                     ├── Workload HPC : MPI
-                     └── Workload IA  : PyTorch DDP
-```
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Architecture du lab Volcano sur K3s" width="800">
+</p>
+
+*Figure 1 : architecture du lab (3 VMs VirtualBox, K3s, Volcano, workloads HPC et IA).*
 
 | Outil | Rôle |
 |---|---|

@@ -188,7 +188,7 @@ sed "s/NAME/sim-low/;s/PRIO/low-priority/;s/MIN/1/;s/REPLICAS/3/;s/SLEEP/600/" h
 sed "s/NAME/sim-high/;s/PRIO/high-priority/;s/MIN/2/;s/REPLICAS/2/;s/SLEEP/60/" hpc-preempt-template.yaml | kubectl apply -f -
 ```
 
-## 📊 Résultats
+## Résultats
 
 Captures à placer dans `docs/screenshots/` :
 

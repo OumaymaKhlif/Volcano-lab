@@ -20,7 +20,7 @@
 
 ---
 
-## 📌 Contexte
+## Contexte
 
 Mini-projet réalisé dans le cadre de la visite industrielle au Data Center de Tunisie Telecom (**Sujet 3**).
 
@@ -28,14 +28,14 @@ Le scheduler par défaut de Kubernetes place les pods **un par un**. Pour un job
 
 **Volcano** ajoute un ordonnancement orienté *batch* : gang scheduling, files d'attente (queues), priorités et préemption.
 
-## 🎯 Objectifs
+## Objectifs
 
 - Déployer un cluster Kubernetes léger (K3s) de façon **reproductible** (IaC).
 - Installer et configurer **Volcano**.
 - Exécuter un workload **HPC** (MPI) et un workload **IA** (PyTorch distribué).
 - Démontrer les politiques d'ordonnancement : **gang**, **priorité**, **préemption**.
 
-## 🏗️ Architecture
+## Architecture
 
 <p align="center">
   <img src="docs/images/architecture.png" alt="Architecture du lab Volcano sur K3s" width="800">
@@ -82,13 +82,13 @@ volcano-k8s-hpc-ai-lab/
     └── screenshots/                 # Captures pour le rapport
 ```
 
-## ⚙️ Prérequis
+## Prérequis
 
 - Windows avec **VirtualBox** et **Vagrant** (testé avec Vagrant 2.4.9)
 - **WSL2** (Ubuntu) avec **Ansible**
 - 8 Go de RAM libres minimum (7 Go pour les VMs)
 
-## 🚀 Déploiement
+## Déploiement
 
 ### 1. Clé SSH (WSL)
 ```bash
@@ -130,7 +130,7 @@ kubectl get pods -n volcano-system
 kubectl get queue
 ```
 
-## 🧪 Use cases testés
+## Use cases testés
 
 | # | Use case | Ce qui est démontré | Politique Volcano |
 |---|---|---|---|
@@ -208,14 +208,14 @@ Captures à placer dans `docs/screenshots/` :
 - Cluster de lab : token et clé SSH sans passphrase, **à ne pas reproduire en production**.
 - DRF, binpack, backfill et reclaim ne sont pas testés dans ce lab (présentés en théorie).
 
-## 🔭 Perspectives
+## Perspectives
 
 - Passage au GPU (backend `nccl`, ressource `nvidia.com/gpu`, NVIDIA device plugin).
 - Test des politiques DRF, binpack, backfill et du partage équitable entre queues.
 - Automatisation des workloads dans un playbook `04-workloads.yml`.
 - Supervision du cluster (Prometheus, Grafana).
 
-## 📚 Références
+## Références
 
 - [Documentation Volcano](https://volcano.sh/en/docs/)
 - [Documentation K3s](https://docs.k3s.io/)

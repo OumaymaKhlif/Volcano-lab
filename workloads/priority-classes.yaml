@@ -1,0 +1,18 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  # Nom de la priorité haute
+  name: high-priority
+# Valeur haute : passe en premier
+value: 1000
+# Utilisée uniquement si le job la demande
+globalDefault: false
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  # Nom de la priorité basse
+  name: low-priority
+# Valeur basse : passe après
+value: 10
+globalDefault: false

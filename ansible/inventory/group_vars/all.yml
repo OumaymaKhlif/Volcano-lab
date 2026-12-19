@@ -1,0 +1,14 @@
+# Version figée
+k3s_version: "v1.30.5+k3s1"
+# Interface réseau privée
+flannel_iface: "enp0s8"
+# Destination du kubeconfig dans WSL
+kubeconfig_local: "~/.kube/volcano-lab.yaml"
+
+# kubeconfig_local indique où Ansible va copier le fichier de configuration Kubernetes (kubeconfig) dans ton environnement WSL.
+# Ce fichier permet d'utiliser kubectl depuis WSL pour communiquer avec ton cluster K3s.
+
+# Version du chart Helm Volcano
+volcano_version: "1.10.0"
+# Namespace d'installation de Volcano
+volcano_namespace: "volcano-system"

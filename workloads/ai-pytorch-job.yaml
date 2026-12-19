@@ -1,0 +1,120 @@
+# Job Volcano d'entraînement distribué
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  # Nom du job
+  name: pytorch-ddp
+spec:
+  # Ordonnanceur Volcano
+  schedulerName: volcano
+  # Queue utilisée
+  queue: default
+  # Gang scheduling : les 3 pods démarrent ensemble ou pas du tout
+  minAvailable: 3
+  plugins:
+    # Injecte MASTER_ADDR, MASTER_PORT, WORLD_SIZE et RANK
+    pytorch: ["--master=master", "--worker=worker", "--port=23456"]
+    # Crée le DNS interne entre les pods
+    svc: []
+  tasks:
+    # Tâche 1 : le master (rank 0)
+    - name: master
+      replicas: 1
+      policies:
+        # Termine le job quand le master a fini
+        - event: TaskCompleted
+          action: CompleteJob
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: master
+              # Image légère, PyTorch est installé au démarrage
+              image: python:3.11-slim
+              # Port de communication du master
+              ports:
+                - containerPort: 23456
+                  name: pytorchjob-port
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  # Installe PyTorch version CPU
+                  pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+                  python - <<'PY'
+                  import torch
+                  import torch.nn as nn
+                  import torch.distributed as dist
+                  # Rejoint le groupe distribué (backend CPU)
+                  dist.init_process_group("gloo")
+                  rank = dist.get_rank()
+                  world = dist.get_world_size()
+                  # Même modèle initial sur tous les pods
+                  torch.manual_seed(0)
+                  model = nn.parallel.DistributedDataParallel(nn.Linear(10, 1))
+                  opt = torch.optim.SGD(model.parameters(), lr=0.05)
+                  # Données différentes par pod
+                  torch.manual_seed(rank + 1)
+                  for epoch in range(30):
+                      # Données synthétiques : la cible est la somme des entrées
+                      x = torch.randn(64, 10)
+                      y = x.sum(dim=1, keepdim=True)
+                      loss = nn.functional.mse_loss(model(x), y)
+                      opt.zero_grad()
+                      # Les gradients sont moyennés entre les 3 pods
+                      loss.backward()
+                      opt.step()
+                      if rank == 0 and epoch % 5 == 0:
+                          print(f"[world={world}] epoch {epoch} loss {loss.item():.4f}", flush=True)
+                  if rank == 0:
+                      print("Entrainement distribue termine", flush=True)
+                  PY
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 512Mi
+                limits:
+                  # Évite de saturer la RAM du nœud
+                  memory: 1Gi
+    # Tâche 2 : les workers (ranks 1 et 2)
+    - name: worker
+      replicas: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: worker
+              image: python:3.11-slim
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  # Installe PyTorch version CPU
+                  pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+                  python - <<'PY'
+                  import torch
+                  import torch.nn as nn
+                  import torch.distributed as dist
+                  # Rejoint le groupe distribué (backend CPU)
+                  dist.init_process_group("gloo")
+                  rank = dist.get_rank()
+                  # Même modèle initial sur tous les pods
+                  torch.manual_seed(0)
+                  model = nn.parallel.DistributedDataParallel(nn.Linear(10, 1))
+                  opt = torch.optim.SGD(model.parameters(), lr=0.05)
+                  # Données différentes par pod
+                  torch.manual_seed(rank + 1)
+                  for epoch in range(30):
+                      x = torch.randn(64, 10)
+                      y = x.sum(dim=1, keepdim=True)
+                      loss = nn.functional.mse_loss(model(x), y)
+                      opt.zero_grad()
+                      loss.backward()
+                      opt.step()
+                  PY
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 512Mi
+                limits:
+                  memory: 1Gi

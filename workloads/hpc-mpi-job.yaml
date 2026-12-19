@@ -1,0 +1,73 @@
+# Job Volcano (CRD batch.volcano.sh)
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  # Nom du job
+  name: mpi-hello
+  labels:
+    # Type de job
+    volcano.sh/job-type: MPI
+spec:
+  # Utilise Volcano comme ordonnanceur
+  schedulerName: volcano
+  # Queue utilisée
+  queue: default
+  # Gang scheduling : les 3 pods démarrent ensemble ou pas du tout
+  minAvailable: 3
+  plugins:
+    # Configure SSH entre les pods (requis par MPI)
+    ssh: []
+    # Crée un service DNS et le fichier des hôtes
+    svc: []
+  tasks:
+    # Tâche 1 : le master qui lance mpiexec
+    - name: mpimaster
+      replicas: 1
+      policies:
+        # Termine le job quand le master a fini
+        - event: TaskCompleted
+          action: CompleteJob
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mpimaster
+              # Image d'exemple officielle de Volcano
+              image: volcanosh/example-mpi:0.0.1
+              workingDir: /home
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  MPI_HOST=`cat /etc/volcano/mpiworker.host | tr "\n" ","`;
+                  mkdir -p /var/run/sshd; /usr/sbin/sshd;
+                  sleep 10;
+                  mpiexec --allow-run-as-root --host ${MPI_HOST} -np 2 mpi_hello_world;
+              resources:
+                requests:
+                  # CPU demandé (lab)
+                  cpu: 100m
+                  # RAM demandée (lab)
+                  memory: 256Mi
+    # Tâche 2 : les workers qui exécutent le calcul
+    - name: mpiworker
+      replicas: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mpiworker
+              # Même image que le master
+              image: volcanosh/example-mpi:0.0.1
+              workingDir: /home
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  mkdir -p /var/run/sshd; /usr/sbin/sshd -D;
+              resources:
+                requests:
+                  # CPU demandé (lab)
+                  cpu: 100m
+                  # RAM demandée (lab)
+                  memory: 256Mi

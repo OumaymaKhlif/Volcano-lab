@@ -1,0 +1,33 @@
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  # Nom remplacé au lancement
+  name: NAME
+spec:
+  schedulerName: volcano
+  queue: default
+  # Priorité remplacée au lancement
+  priorityClassName: PRIO
+  # Minimum de pods pour que le job soit valide (remplacé au lancement)
+  minAvailable: MIN
+  tasks:
+    - name: sim
+      # Nombre de pods (remplacé au lancement)
+      replicas: REPLICAS
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: sim
+              # Image déjà présente sur les nœuds
+              image: volcanosh/example-mpi:0.0.1
+              command:
+                - /bin/sh
+                - -c
+                # Simule un calcul de durée SLEEP secondes
+                - echo "calcul demarre sur $(hostname)"; sleep SLEEP
+              resources:
+                requests:
+                  # 1 pod par nœud environ
+                  cpu: 1200m
+                  memory: 128Mi

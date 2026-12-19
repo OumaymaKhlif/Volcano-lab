@@ -1,0 +1,177 @@
+---
+# Play master
+- name: Installer le serveur k3s (master)
+  # Groupe master
+  hosts: k3s_master
+  # Root
+  become: true
+  tasks:
+    # Script officiel
+    - name: Télécharger le script d'installation
+      ansible.builtin.get_url:
+        # URL du script
+        url: https://get.k3s.io
+        # Destination
+        dest: /usr/local/bin/k3s-install.sh
+        # Exécutable
+        mode: "0755"
+
+    # Installation
+    - name: Installer k3s en mode serveur
+      # Lance le script
+      ansible.builtin.command: /usr/local/bin/k3s-install.sh
+      args:
+        # Idempotence
+        creates: /etc/systemd/system/k3s.service
+      # Variables du script
+      environment:
+        # Version K3s
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        # Options du serveur
+        INSTALL_K3S_EXEC: >-
+          server --node-ip {{ node_ip }} --advertise-address {{ node_ip }}
+          --flannel-iface {{ flannel_iface }} --write-kubeconfig-mode 644
+          --tls-san {{ node_ip }} --disable traefik
+
+    # Contrôle
+    - name: Attendre que le master soit Ready
+      # Liste les nœuds
+      ansible.builtin.command: k3s kubectl get nodes --no-headers
+      # Stocke le résultat
+      register: master_nodes
+      # Condition
+      until: master_nodes.stdout is search('\sReady\s')
+      # 30 essais
+      retries: 30
+      # 10 s d'attente
+      delay: 10
+      # Simple lecture
+      changed_when: false
+
+    # Token pour les workers
+    - name: Lire le token d'enrôlement
+      ansible.builtin.slurp:
+        # Fichier du token
+        src: /var/lib/rancher/k3s/server/node-token
+      # Stocke le token
+      register: node_token
+      # Masque dans les logs
+      no_log: true
+
+# Play workers
+- name: Joindre les workers au cluster
+  # Groupe workers
+  hosts: k3s_workers
+  # Root
+  become: true
+  tasks:
+    # Script officiel
+    - name: Télécharger le script d'installation
+      ansible.builtin.get_url:
+        # URL du script
+        url: https://get.k3s.io
+        # Destination
+        dest: /usr/local/bin/k3s-install.sh
+        # Exécutable
+        mode: "0755"
+
+    # Installation agent
+    - name: Installer k3s en mode agent
+      # Lance le script
+      ansible.builtin.command: /usr/local/bin/k3s-install.sh
+      args:
+        # Idempotence
+        creates: /etc/systemd/system/k3s-agent.service
+      # Variables du script
+      environment:
+        # Version K3s
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        # API du master
+        K3S_URL: "https://{{ hostvars[groups['k3s_master'][0]].node_ip }}:6443"
+        # Token
+        K3S_TOKEN: "{{ hostvars[groups['k3s_master'][0]].node_token.content | b64decode | trim }}"
+        # Options agent
+        INSTALL_K3S_EXEC: "agent --node-ip {{ node_ip }} --flannel-iface {{ flannel_iface }}"
+      # Masque le token
+      no_log: true
+
+# Play final
+- name: Finaliser le cluster
+  # Sur le master
+  hosts: k3s_master
+  # Root
+  become: true
+  tasks:
+    # Contrôle global
+    - name: Attendre que les 3 nœuds soient Ready
+      # Liste les nœuds
+      ansible.builtin.command: k3s kubectl get nodes --no-headers
+      # Stocke le résultat
+      register: all_nodes
+      # 3 Ready
+      until: all_nodes.stdout_lines | select('search', '\sReady\s') | list | length == 3
+      # 30 essais
+      retries: 30
+      # 10 s d'attente
+      delay: 10
+      # Simple lecture
+      changed_when: false
+
+    # Rôle "worker"
+    - name: Étiqueter les workers
+      ansible.builtin.command: >-
+        k3s kubectl label node {{ item }} node-role.kubernetes.io/worker=worker --overwrite
+      # Pour chaque worker
+      loop: "{{ groups['k3s_workers'] }}"
+      # Pas de "changed"
+      changed_when: false
+
+    # Copie vers WSL
+    - name: Récupérer le kubeconfig dans WSL
+      ansible.builtin.fetch:
+        # Fichier source
+        src: /etc/rancher/k3s/k3s.yaml
+        # Destination WSL
+        dest: "{{ kubeconfig_local }}"
+        # Sans sous-dossiers
+        flat: true
+
+    # Remplace 127.0.0.1
+    - name: Pointer le kubeconfig vers l'IP du master
+      ansible.builtin.replace:
+        # Fichier local
+        path: "{{ kubeconfig_local }}"
+        # Adresse à remplacer
+        regexp: 'https://127.0.0.1:6443'
+        # IP du master
+        replace: "https://{{ node_ip }}:6443"
+      # Exécuté dans WSL
+      delegate_to: localhost
+      # Sans root
+      become: false
+
+    # Sécurité
+    - name: Restreindre les droits du kubeconfig
+      ansible.builtin.file:
+        # Fichier local
+        path: "{{ kubeconfig_local }}"
+        # Lecture propriétaire seul
+        mode: "0600"
+      # Exécuté dans WSL
+      delegate_to: localhost
+      # Sans root
+      become: false
+
+    # Définit la variable KUBECONFIG dans le shell WSL
+    - name: Définir KUBECONFIG
+      ansible.builtin.lineinfile:
+        # Fichier .bashrc de l'utilisateur WSL
+        path: "/home/user/.bashrc"
+        # Ligne à ajouter
+        line: "export KUBECONFIG={{ kubeconfig_local }}"
+        # Évite les doublons
+        regexp: '^export KUBECONFIG='
+      # Exécute la tâche dans WSL et non sur la VM
+      delegate_to: localhost
+      # Sans root
+      become: false

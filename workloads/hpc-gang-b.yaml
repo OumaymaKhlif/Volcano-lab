@@ -1,0 +1,64 @@
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  # Nom du job B
+  name: gang-b
+spec:
+  # Ordonnanceur Volcano
+  schedulerName: volcano
+  queue: default
+  # Gang : 4 pods ensemble ou aucun
+  minAvailable: 4
+  plugins:
+    # SSH entre les pods (MPI)
+    ssh: []
+    # DNS et liste des hôtes
+    svc: []
+  tasks:
+    - name: mpimaster
+      replicas: 1
+      policies:
+        # Le job se termine quand le master a fini
+        - event: TaskCompleted
+          action: CompleteJob
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mpimaster
+              # Image déjà présente sur les nœuds (pas de nouveau téléchargement)
+              image: volcanosh/example-mpi:0.0.1
+              workingDir: /home
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  MPI_HOST=`cat /etc/volcano/mpiworker.host | tr "\n" ","`;
+                  mkdir -p /var/run/sshd; /usr/sbin/sshd;
+                  sleep 10;
+                  mpiexec --allow-run-as-root --host ${MPI_HOST} -np 3 mpi_hello_world;
+                  # Garde les ressources occupées 2 minutes
+                  sleep 120;
+              resources:
+                requests:
+                  # CPU demandé par pod
+                  cpu: 900m
+                  memory: 128Mi
+    - name: mpiworker
+      replicas: 3
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mpiworker
+              image: volcanosh/example-mpi:0.0.1
+              workingDir: /home
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  mkdir -p /var/run/sshd; /usr/sbin/sshd -D;
+              resources:
+                requests:
+                  cpu: 900m
+                  memory: 128Mi

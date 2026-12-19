@@ -1,0 +1,9 @@
+---  
+# Début du document YAML
+
+# Étape 1 : préparation
+- import_playbook: playbooks/01-prepare.yml
+# Étape 2 : installation K3s
+- import_playbook: playbooks/02-k3s.yml
+# Étape 3 : installation de Volcano
+- import_playbook: playbooks/03-volcano.yml

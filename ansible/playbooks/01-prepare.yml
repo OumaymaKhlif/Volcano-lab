@@ -1,0 +1,36 @@
+---
+# Nom du play
+- name: Préparer tous les nœuds
+  # Toutes les VMs
+  hosts: all
+  # Exécute en root
+  become: true
+  tasks:
+    # Outils nécessaires
+    - name: Installer les paquets de base
+      # Module apt
+      ansible.builtin.apt:
+        # Paquets
+        name: [curl, ca-certificates]
+        # Doivent être présents
+        state: present
+        # Met à jour l'index
+        update_cache: true
+
+    # Swap off immédiat
+    - name: Désactiver le swap
+      # Commande
+      ansible.builtin.command: swapoff -a
+      # Pas de "changed"
+      changed_when: false
+
+    # Swap off permanent
+    - name: Désactiver le swap au démarrage
+      # Module replace
+      ansible.builtin.replace:
+        # Fichier des montages
+        path: /etc/fstab
+        # Lignes swap actives
+        regexp: '^([^#].*\sswap\s.*)$'
+        # Les commente
+        replace: '# \1'

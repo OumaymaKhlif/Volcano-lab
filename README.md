@@ -38,7 +38,7 @@ Le scheduler par défaut de Kubernetes place les pods **un par un**. Pour un job
 ## 🏗️ Architecture
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture du lab Volcano sur K3s" width="800">
+  <img src="docs/images/architecture.png" alt="Architecture du lab Volcano sur K3s" width="800">
 </p>
 
 *Figure 1 : architecture du lab (3 VMs VirtualBox, K3s, Volcano, workloads HPC et IA).*
